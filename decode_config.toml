@@ -1,0 +1,106 @@
+# =============================================================================
+# Step 1: Decode All Data — configuration
+# -----------------------------------------------------------------------------
+# Edit this file instead of the notebook. Every path and tunable number used
+# by the decoding pipeline lives here.
+#
+# Load it in Python 3.10 with:
+#     import tomli
+#     with open("decode_config.toml", "rb") as f:
+#         cfg = tomli.load(f)
+# =============================================================================
+
+
+# -----------------------------------------------------------------------------
+# Folders
+# -----------------------------------------------------------------------------
+[paths]
+# Where the fitted spots (*__Xhfits.npz) and DAPI features (*--dapiFeatures.npz)
+# are read from. Read-only.
+#   Local test copy:  "/data/Trinity/inputs/xfit"
+#   Full dataset:     "/media/guacamole/Jess/NeuronTracing/MouseA56/xfit"
+input_folder = "/data/Trinity/inputs/xfit"
+
+# Where drift (.pkl) and decoded (.npz) results are written.
+output_folder = "/data/Trinity/test"
+
+# Folder holding the codebook, brightness normalization, and color correction.
+#   Local test copy:  "/data/Trinity/inputs/support"
+#   Full dataset:     "/media/guacamole/Jess/scripts/NeuronTracing_A56"
+support_folder = "/data/Trinity/inputs/support"
+
+# Raw imaging data (*.zarr). Only used by the batch loop to list the FOVs in a set.
+# Layout: <raw_data_folder>/H*/H*_BRBB_set<N>/<fov>.zarr
+raw_data_folder = "/media/guacamole/Jess/NeuronTracing/MouseA56/BRBB_MER"
+
+
+# -----------------------------------------------------------------------------
+# Support files (file names inside support_folder unless noted)
+# -----------------------------------------------------------------------------
+[files]
+codebook         = "codebook_BRBB_500Markergn_NewAdaptors.csv"  # gene -> barcode
+median_heights   = "medHs.npz"                                  # per-bit brightness normalization
+color_correction = "3color_coorection_Scope5_afterGlobalPass1.pkl"
+
+# Reference score distribution used to rank molecules (scoreA).
+# Looked for in input_folder first, then output_folder.
+reference_scores = "scores_BRBB_th3_Corection1.npy"
+
+# If the reference scores file is missing:
+#   false -> stop with an error (recommended)
+#   true  -> build a new reference from the current FOV only and save it
+build_reference_if_missing = false
+
+
+# -----------------------------------------------------------------------------
+# Experiment layout
+# -----------------------------------------------------------------------------
+[experiment]
+n_rounds        = 9           # hybridization rounds H1 ... H9
+n_colors        = 3           # colors per round  -> n_rounds * n_colors bits
+round_tag       = "BRBB"      # rounds are named H<i>_<round_tag><set>
+reference_round = 1           # round every other round is aligned to
+
+
+# -----------------------------------------------------------------------------
+# Drift correction (aligning each round to the reference round)
+# -----------------------------------------------------------------------------
+[drift]
+rescale           = 5     # 'resc' passed to get_best_translation_points
+min_brightness    = 0     # ignore DAPI landmarks with brightness <= this
+max_disagreement  = 2     # px; if bright/dark-spot shifts agree within this, average them
+
+
+# -----------------------------------------------------------------------------
+# Spot loading
+# -----------------------------------------------------------------------------
+[spots]
+min_brightness = 0        # 'th_h': drop spots with normalized brightness <= this
+
+
+# -----------------------------------------------------------------------------
+# Decoding (grouping spots into molecules and matching to the codebook)
+# -----------------------------------------------------------------------------
+[decoding]
+cluster_radius = 3        # px; spots within this distance are grouped together
+min_bits       = 3        # a molecule needs at least this many bits detected
+brightness_col = -3       # column of XH holding spot brightness (used for scoring)
+
+
+# -----------------------------------------------------------------------------
+# Filtering
+# -----------------------------------------------------------------------------
+[filtering]
+score_threshold = -1.0    # keep molecules with scoreA > this
+plot_min_score  = -7.5    # lower x-limit for the genes-vs-blanks histogram
+
+
+# -----------------------------------------------------------------------------
+# Run options
+# -----------------------------------------------------------------------------
+[run]
+fov              = "Conv_zscan16_41"   # FOV for the single-FOV test cell
+sets             = [6, 7, 8, 9]        # sets processed by the batch loop
+overwrite        = false               # true -> re-decode FOVs that already have output
+verbose          = true                # print progress and show QC plots
+n_workers        = 20                  # threads for KDTree queries
